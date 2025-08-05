@@ -2,24 +2,23 @@ pipeline {
   agent any
 
   environment {
-    AWS_REGION = 'us-east-1'
+    AWS_DEFAULT_REGION = 'us-east-1'
     DB_PASSWORD = credentials('aws-db-password')
   }
 
   stages {
     stage('Checkout') {
       steps {
-        checkout scm
+        git credentialsId: 'your-ssh-key-id', url: 'git@github.com:manderson09/terraform-cicd-pipeline.git', branch: 'main'
       }
     }
 
     stage('Security Scan') {
       steps {
-         sh '''
+        sh '''
         curl -sfL https://raw.githubusercontent.com/bridgecrewio/checkov/master/install.sh | bash
         ~/.local/bin/checkov -d terraform || true
         '''
-
       }
     }
 
@@ -27,9 +26,9 @@ pipeline {
       steps {
         withAWS(credentials: 'aws-creds') {
           sh '''
-            cd terraform
-            export TF_VAR_db_password=$DB_PASSWORD
-            terraform init
+          cd terraform
+          export TF_VAR_db_password=$DB_PASSWORD
+          terraform init
           '''
         }
       }
@@ -39,8 +38,8 @@ pipeline {
       steps {
         withAWS(credentials: 'aws-creds') {
           sh '''
-            cd terraform
-            terraform plan -out=tfplan
+          cd terraform
+          terraform plan -out=tfplan
           '''
         }
       }
@@ -48,7 +47,7 @@ pipeline {
 
     stage('Approve Apply') {
       steps {
-        input "Proceed with Terraform Apply?"
+        input "Apply changes?"
       }
     }
 
@@ -56,8 +55,8 @@ pipeline {
       steps {
         withAWS(credentials: 'aws-creds') {
           sh '''
-            cd terraform
-            terraform apply -auto-approve tfplan
+          cd terraform
+          terraform apply -auto-approve tfplan
           '''
         }
       }
@@ -65,9 +64,12 @@ pipeline {
 
     stage('Outputs') {
       steps {
-        sh '''
-          terraform -chdir=terraform output
-        '''
+        withAWS(credentials: 'aws-creds') {
+          sh '''
+          cd terraform
+          terraform output
+          '''
+        }
       }
     }
   }
