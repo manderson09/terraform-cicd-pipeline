@@ -1,0 +1,73 @@
+pipeline {
+  agent any
+
+  environment {
+    AWS_REGION = 'us-east-1'
+    DB_PASSWORD = credentials('aws-db-password')
+  }
+
+  stages {
+    stage('Checkout') {
+      steps {
+        checkout scm
+      }
+    }
+
+    stage('Security Scan') {
+      steps {
+        sh '''
+          curl -sfL https://raw.githubusercontent.com/bridgecrewio/checkov/master/install.sh | bash
+          ./checkov -d terraform || true
+        '''
+      }
+    }
+
+    stage('Terraform Init') {
+      steps {
+        withAWS(credentials: 'aws-creds') {
+          sh '''
+            cd terraform
+            export TF_VAR_db_password=$DB_PASSWORD
+            terraform init
+          '''
+        }
+      }
+    }
+
+    stage('Terraform Plan') {
+      steps {
+        withAWS(credentials: 'aws-creds') {
+          sh '''
+            cd terraform
+            terraform plan -out=tfplan
+          '''
+        }
+      }
+    }
+
+    stage('Approve Apply') {
+      steps {
+        input "Proceed with Terraform Apply?"
+      }
+    }
+
+    stage('Terraform Apply') {
+      steps {
+        withAWS(credentials: 'aws-creds') {
+          sh '''
+            cd terraform
+            terraform apply -auto-approve tfplan
+          '''
+        }
+      }
+    }
+
+    stage('Outputs') {
+      steps {
+        sh '''
+          terraform -chdir=terraform output
+        '''
+      }
+    }
+  }
+}
