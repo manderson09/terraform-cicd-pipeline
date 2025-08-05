@@ -15,10 +15,11 @@ pipeline {
 
     stage('Security Scan') {
       steps {
-        sh '''
-          curl -sfL https://raw.githubusercontent.com/bridgecrewio/checkov/master/install.sh | bash
-          ./checkov -d terraform || true
+         sh '''
+        curl -sfL https://raw.githubusercontent.com/bridgecrewio/checkov/master/install.sh | bash
+        ~/.local/bin/checkov -d terraform || true
         '''
+
       }
     }
 
